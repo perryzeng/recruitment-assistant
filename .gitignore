@@ -1,0 +1,8 @@
+.claude
+.superpowers
+.env
+.next
+.vercel
+node_modules
+test-results
+*.tsbuildinfo

@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  HR_MANAGER
+  RECRUITER
+  INTERVIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum UserAuditAction {
+  LOGIN
+  ENABLE
+  DISABLE
+  ROLE_CHANGED
+  PASSWORD_RESET
+}
+
+enum JobStatus {
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+enum ResumeStatus {
+  PENDING
+  EVALUATING
+  SHORTLISTED
+  INTERVIEW_1
+  INTERVIEW_2
+  HR_INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+}
+
+enum InterviewQuestionCategory {
+  TECHNICAL
+  MANAGEMENT
+  BEHAVIORAL
+  HR
+}
+
+enum AiInterviewStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  TERMINATED
+}
+
+enum InterviewRecommendation {
+  PROCEED
+  HOLD
+  REJECT
+}
+
+model User {
+  id               String          @id @default(cuid())
+  name             String
+  email            String          @unique
+  passwordHash     String
+  role             Role
+  status           UserStatus      @default(ACTIVE)
+  lastLoginAt      DateTime?
+  departmentId     String?
+  department       Department?     @relation(fields: [departmentId], references: [id])
+  createdAt        DateTime        @default(now())
+  jobs             Job[]           @relation("JobCreator")
+  assignedResumes  Resume[]        @relation("ResumeAssignee")
+  interviewResumes Resume[]        @relation("ResumeInterviewer")
+  uploadedResumes  Resume[]        @relation("ResumeUploader")
+  resumeNotes      ResumeNote[]
+  auditLogsAsTarget UserAuditLog[]  @relation("AuditTarget")
+  auditLogsAsActor  UserAuditLog[]  @relation("AuditActor")
+}
+
+model UserAuditLog {
+  id           String           @id @default(cuid())
+  targetUserId  String
+  targetUser    User             @relation("AuditTarget", fields: [targetUserId], references: [id])
+  actorUserId   String?
+  actorUser     User?            @relation("AuditActor", fields: [actorUserId], references: [id])
+  action        UserAuditAction
+  detail        String?
+  createdAt     DateTime         @default(now())
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  users     User[]
+  jobs      Job[]
+}
+
+model Job {
+  id           String              @id @default(cuid())
+  title        String
+  description  String
+  requirements String
+  status       JobStatus           @default(OPEN)
+  departmentId String
+  department   Department          @relation(fields: [departmentId], references: [id])
+  createdById  String
+  createdBy    User                @relation("JobCreator", fields: [createdById], references: [id])
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  resumes      Resume[]
+  questions    InterviewQuestion[]
+}
+
+model Resume {
+  id                 String              @id @default(cuid())
+  jobId              String
+  job                Job                 @relation(fields: [jobId], references: [id])
+  candidateName      String
+  filePath           String
+  fileType           String
+  extractedText      String?
+  ocrProcessed       Boolean             @default(false)
+  matchScore         Int?
+  aiSummary          String?
+  aiPros             Json?
+  aiCons             Json?
+  interviewQuestions Json?
+  assignedToId       String?
+  assignedTo         User?               @relation("ResumeAssignee", fields: [assignedToId], references: [id])
+  interviewerId      String?
+  interviewer        User?               @relation("ResumeInterviewer", fields: [interviewerId], references: [id])
+  uploadedById       String?
+  uploadedBy         User?               @relation("ResumeUploader", fields: [uploadedById], references: [id])
+  uploaderNote       String?
+  status             ResumeStatus        @default(PENDING)
+  uploadedAt         DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  questions          InterviewQuestion[]
+  notes              ResumeNote[]
+  interviews         AiInterview[]
+}
+
+model InterviewQuestion {
+  id                   String                    @id @default(cuid())
+  resumeId             String
+  resume               Resume                    @relation(fields: [resumeId], references: [id])
+  jobId                String
+  job                  Job                       @relation(fields: [jobId], references: [id])
+  question             String
+  answer               String?
+  category             InterviewQuestionCategory
+  isResumeRelated      Boolean                   @default(false)
+  relatedResumeExcerpt String?
+  sortOrder            Int                       @default(0)
+  createdAt            DateTime                  @default(now())
+}
+
+model ResumeNote {
+  id        String   @id @default(cuid())
+  resumeId  String
+  resume    Resume   @relation(fields: [resumeId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  content   String
+  stage     String
+  createdAt DateTime @default(now())
+}
+
+model AiInterview {
+  id             String                  @id @default(cuid())
+  resumeId       String
+  resume         Resume                  @relation(fields: [resumeId], references: [id])
+  token          String                  @unique
+  status         AiInterviewStatus       @default(PENDING)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  tabSwitchCount Int                     @default(0)
+  report         Json?
+  recommendation InterviewRecommendation?
+  createdAt      DateTime                @default(now())
+}
